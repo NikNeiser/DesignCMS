@@ -183,7 +183,7 @@ class NewPassword(SQLModel):
 
 # Shared properties
 class CompanyBase(SQLModel):
-    title: str = Field(unique=True, min_length=1, max_length=255)
+    title: str = Field(min_length=1, max_length=255)
     description: str | None = Field(default=None, max_length=255)
 
 
@@ -210,6 +210,10 @@ class Company(CompanyBase, table=True):
         back_populates="company", cascade_delete=True, sa_relationship_kwargs={"lazy": "raise"})
     tags: list["Tag"] | None = Relationship(
         back_populates="company", cascade_delete=True, sa_relationship_kwargs={"lazy": "raise"})
+
+    __table_args__ = (
+        Index('idx_company_title_lower', text('LOWER(title)'), unique=True),
+    )
 
 
 # Properties to return via API, id is always required
