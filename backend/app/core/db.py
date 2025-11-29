@@ -7,6 +7,10 @@ from app.models import User, UserCreate
 engine = create_engine(str(settings.SQLALCHEMY_DATABASE_URI))
 
 
+def create_test_engine():
+    return create_engine(str(settings.SQLALCHEMY_TEST_DATABASE_URI), pool_pre_ping=True,  echo=True)
+
+
 # make sure all SQLModel models are imported (app.models) before initializing DB
 # otherwise, SQLModel might fail to initialize relationships properly
 # for more details: https://github.com/fastapi/full-stack-fastapi-template/issues/28
