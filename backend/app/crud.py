@@ -1,7 +1,10 @@
 import uuid
 from typing import Any
 
-from sqlmodel import Session, select, func, exists, outerjoin, and_
+from fastapi import HTTPException
+
+from sqlmodel import Session, select, func, exists
+from sqlalchemy.exc import IntegrityError
 
 from app.core.security import get_password_hash, verify_password
 from app.models import (
@@ -13,7 +16,7 @@ from app.models import (
     Company,
     CompanyRole,
     UserCompanyLink,
-    CompanyStatus
+    CompanyCreate
 )
 
 
@@ -83,3 +86,26 @@ def get_user_company_role(*, session: Session, company_id: uuid.UUID, user_id: u
         )
     ).first()
     return user_company_role
+
+
+def create_company(*, session: Session, current_user: User, company_in: CompanyCreate) -> Any:
+    company = Company.model_validate(company_in)
+
+    link = UserCompanyLink(
+        company_id=company.id,
+        user_id=current_user.id,
+        role=CompanyRole.owner
+    )
+
+    session.add(company)
+    session.add(link)
+
+    try:
+        session.commit()
+    except IntegrityError:
+        session.rollback()
+        raise HTTPException(
+            409, f"Company named \"{company_in.title}\" already exists")
+
+    session.refresh(company)
+    return company
