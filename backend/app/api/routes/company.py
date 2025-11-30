@@ -4,6 +4,7 @@ from typing import Any
 from fastapi import APIRouter, HTTPException
 from sqlmodel import func, select, delete
 from sqlalchemy.orm import noload
+from sqlalchemy.exc import IntegrityError
 from app import crud
 
 from app.api.deps import CurrentUser, SessionDep, CurrentEmployee
@@ -30,21 +31,7 @@ def create_company(
     """
     Create new Company.
     """
-    company = Company.model_validate(company_in)
-    if crud.check_company_name_exist(session=session, name=company.title):
-        raise HTTPException(
-            status_code=400, detail=f"Company named {company_in.title} already exists")
-
-    link = UserCompanyLink(
-        company_id=company.id,
-        user_id=current_user.id,
-        role=CompanyRole.owner
-    )
-    session.add(company)
-    session.add(link)
-    session.commit()
-    session.refresh(company)
-    return company
+    return crud.create_company(session=session, current_user=current_user, company_in=company_in)
 
 
 @router.get("/{company_id}", response_model=CompanyPublic)
@@ -127,14 +114,18 @@ def update_company(
         )
     ).first()
 
-    if company_in.title and company_in.title.lower() != company.title.lower() and crud.check_company_name_exist(session=session, name=company_in.title):
-        raise HTTPException(
-            status_code=400, detail=f"Company named \"{company_in.title}\" already exists")
-
     update_dict = company_in.model_dump(exclude_unset=True)
     company.sqlmodel_update(update_dict)
+
     session.add(company)
-    session.commit()
+
+    try:
+        session.commit()
+    except IntegrityError:
+        session.rollback()
+        raise HTTPException(
+            409, f"Tag with title\"{company_in.title}\" already exists")
+
     session.refresh(company)
     return company
 
