@@ -86,7 +86,7 @@ def update_employee(
         employee = UserCompanyLink.model_validate(
             employee_in, update={"company_id": company_id})
 
-    if employee.role.value >= role.value:
+    if employee.role.value >= current_employee.value:
         raise HTTPException(
             status_code=400, detail="You can't update employee with the same or higher role than yours")
 
